@@ -1,5 +1,7 @@
 # myportfolio_mobile
 
+[![CI](https://github.com/MightBeFonias/myportfolio_mobile/actions/workflows/main.yaml/badge.svg?branch=main)](https://github.com/MightBeFonias/myportfolio_mobile/actions/workflows/main.yaml)
+
 MyPortfolio Mobile adalah aplikasi portofolio Flutter untuk Pemrograman Berbasis Platform (PBP).
 
 ## Fitur
@@ -24,13 +26,22 @@ Di repositori Flutter, jalankan:
 
 ```sh
 flutter pub get
-dart run build_runner build
+dart run build_runner build --delete-conflicting-outputs
 flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8000
 ```
 
-Untuk emulator Android, jalankan `flutter run`. Aplikasi memakai
-`http://10.0.2.2:8000` secara default. Untuk backend yang telah di-deploy,
-atur `API_BASE_URL` ke alamat HTTPS melalui `--dart-define`.
+Untuk emulator Android, `flutter run` memakai Django lokal di `http://10.0.2.2:8000`. Untuk menguji deployment PWS dari Android, jalankan:
+
+```sh
+flutter run --dart-define=API_BASE_URL=https://fatih-naufal51-myportofolio.pws.cs.ui.ac.id
+```
+
+Pada Chrome, gunakan Django lokal seperti contoh di atas. Untuk mengakses PWS dari Flutter Web, daftarkan origin tempat Flutter Web berjalan pada `CORS_ALLOWED_ORIGINS` di Django.
+
+- [Repositori backend Django](https://github.com/MightBeFonias/myportofolio)
+- [Portofolio di PWS](https://fatih-naufal51-myportofolio.pws.cs.ui.ac.id/)
+- [API Award](https://fatih-naufal51-myportofolio.pws.cs.ui.ac.id/api/v1/awards/) · [API Experience](https://fatih-naufal51-myportofolio.pws.cs.ui.ac.id/api/v1/experience/)
+- [Build APK di GitHub Actions](https://github.com/MightBeFonias/myportfolio_mobile/actions/workflows/main.yaml). Buka run terbaru yang sukses, lalu unduh `app-release-apk` dari bagian **Artifacts**. APK memakai PWS kecuali variabel Actions `API_BASE_URL` ditetapkan ke alamat lain.
 
 ## Struktur aplikasi
 
@@ -54,40 +65,27 @@ Codex membantu mengintegrasikan Experience dan Award dengan API Django,
 menambahkan autentikasi serta workflow build, dan memverifikasi alur lokal.
 [Instruksi Tutorial 10 PBP Fasilkom UI](https://pbp.cs.ui.ac.id/tutorial/tutorial-10.html)
 
-## Tugas 8
+## Assignment 9
 
-Jawaban reflektif berikut mendeskripsikan versi aplikasi saat Tugas 8.
+1. **Model bertipe dan penjagaan field dari server**
 
-1. **Perbedaan `Navigator.push()`, `Navigator.pushReplacement()`, dan `Navigator.pop()`, serta navigasi formulir dan Home**
+   `@JsonSerializable(fieldRename: FieldRename.snake)` memetakan nama Dart seperti `awardedAt` ke `awarded_at` yang dipakai serializer Django. Tipe Dart menentukan field wajib dan opsional, sehingga widget bekerja dengan `DateTime` dan nilai default `image` berupa string kosong. Generator menggunakan konverter tanggal Award agar request berisi `YYYY-MM-DD`. Jika widget mengirim map dengan `awardedAt` atau mengirim timestamp ISO lengkap untuk field tanggal, Django dapat menolak request dengan `400`. `@JsonKey(includeToJson: false)` membuat UUID dan metadata bintang tetap bisa dibaca di detail tanpa ikut dalam payload POST. ID dibuat oleh server.
 
-   `Navigator.push()` menambahkan rute baru di atas tumpukan navigasi. Rute sebelumnya tetap tersedia, sehingga pengguna dapat kembali dengan tombol kembali perangkat. Kartu **Tambah Award** di `lib/menu.dart` menggunakan `Navigator.push()` dengan `MaterialPageRoute` menuju `AwardFormPage`.
+2. **Siklus hidup `Future` dan penanganan respons gagal**
 
-   `Navigator.pushReplacement()` mengganti rute yang sedang aktif. Dalam drawer, metode ini digunakan ketika berpindah dari satu formulir ke formulir lain, misalnya Add Project ke Add Award. Dengan demikian, pergantian formulir tidak terus menumpuk rute. Saat formulir dibuka dari Home melalui drawer, aplikasi menggunakan `push()` agar Home tetap menjadi rute pertama.
+   `initState()` mengambil daftar sekali ketika layar dibuat. `build()` bisa dipanggil ulang setelah perubahan tema, ukuran layar, atau state widget. Membuat future baru di setiap `build()` akan memicu GET berulang dan mengembalikan tampilan ke keadaan loading. `Retry` dan tarik untuk menyegarkan mengganti future secara sengaja. `ApiException` membawa kode HTTP. Daftar kosong berarti GET berhasil dengan `[]`, sedangkan `401` pada formulir berarti sesi lokal perlu dihapus dan pengguna perlu login ulang. Formulir mempertahankan input, lalu pengguna menekan Simpan kembali dengan token baru.
 
-   `Navigator.pop()` menutup rute teratas atau entri riwayat lokal seperti drawer. Opsi **Home** terlebih dahulu menutup drawer dengan `pop()`, kemudian menjalankan `popUntil((route) => route.isFirst)` untuk kembali ke halaman utama yang sudah ada, tanpa membuat salinan Home. Alur ini juga dapat dipakai di Chrome. Tombol **Tutup** pada dialog menggunakan `pop()` dengan konteks dialog agar hanya dialog yang ditutup.
+3. **`SessionAuthentication` dan `TokenAuthentication`**
 
-2. **Konsistensi struktur `Scaffold`, `AppBar`, `Drawer`, dan tema**
+   Pada web Django, `SessionAuthentication` mengenali pengguna dari cookie sesi dan memeriksa CSRF pada metode yang mengubah data. Jalur ini tetap dipakai situs web dan endpoint star yang mengandalkan sesi. Aplikasi Flutter mengirim username dan password ke `POST /api/v1/auth/token/`, menyimpan token hasil login dalam memori `AuthState`, lalu memakai `Authorization: Token <key>` untuk POST. Backend mencabut token saat logout. Header tersebut bekerja pada klien Android tanpa menyimpan cookie sesi browser. Kedua mekanisme memakai akun Django yang sama. Di endpoint portofolio, token diperiksa lebih dahulu agar token yang tidak valid menghasilkan `401`. Izin tulis yang ditentukan Django masih bisa menolak akun yang sudah login dengan `403`.
 
-   Setiap halaman memakai `Scaffold` untuk menyediakan tempat bagi bilah judul, drawer, dan isi halaman. `AppBar` menjelaskan halaman yang sedang dibuka, sedangkan komponen `LeftDrawer` yang sama menyediakan pilihan navigasi konsisten di Home, Add Project, dan Add Award.
+4. **Tahapan CI, build APK, dan berkas generasi**
 
-   `MyApp` menetapkan `ColorScheme.fromSeed(seedColor: Colors.indigo)` dan `AppBarTheme` di `lib/main.dart`. AppBar Home dan Award sama-sama mengambil warna `colorScheme.primary` serta teks putih dari tema tersebut. Latar header drawer juga memakai `Theme.of(context).colorScheme.primary`, sehingga warna identitas portofolio konsisten di beberapa halaman.
+   Job `build` menjalankan reusable workflow `very_good_workflows`. Workflow memasang Flutter sesuai versi yang ditetapkan, mengambil dependensi, lalu menjalankan langkah `setup` untuk menghasilkan model. Setelah itu pipeline memeriksa format, menjalankan `flutter analyze`, serta menjalankan pengujian dengan laporan coverage. Job `build_apk` menunggu `build` sukses, menyiapkan dependensi dan model pada runner terpisah, lalu menghasilkan dan mengunggah `app-release-apk`. Berkas `.g.dart` diabaikan karena isi model dan versi generator sudah menetapkan cara membangunnya. Regenerasi pada setiap job menghindari kode hasil generasi yang tertinggal saat model diubah. Versi `build_runner` yang dipakai bisa menandai `--delete-conflicting-outputs` sebagai opsi lama. Perintah `dart run build_runner build` menghasilkan berkas yang sama pada versi tersebut.
 
-3. **Alasan pemilihan tata letak formulir dan peran jarak serta pengguliran**
+### AI Disclosure — Tugas 9
 
-   Formulir memakai `Column` dengan satu kolom agar urutan pengisian judul, recognition, deskripsi, URL gambar, tanggal, lalu Simpan mudah diikuti. `ConstrainedBox(maxWidth: 640)` menjaga kolom tetap nyaman dibaca pada layar lebar. `Padding` memberi jarak dari tepi layar, dan `SizedBox` memisahkan input serta tombol agar tidak berhimpitan. `SafeArea` menghindarkan isi dari area sistem perangkat.
+Saya menggunakan OpenAI Codex dengan prompt untuk mengerjakan Tugas 9 berdasarkan tautan resmi, mengikuti alur Tutorial 10, memakai `myportfolio_mobile`, dan membagi perubahan menjadi beberapa commit. Codex membandingkan rubrik dengan kode Tutorial 10, menyelaraskan detail dengan serializer Django, menambahkan pilihan untuk membuka ulang daftar setelah simpan, menguji pemulihan sesi `401`, menyesuaikan workflow APK, dan membantu menyusun jawaban Tugas 9. Sumber acuan mencakup instruksi tugas, Tutorial 10, serializer proyek, dan reusable workflow yang dipakai CI.
 
-   `SingleChildScrollView` membungkus seluruh formulir agar input dan tombol Simpan tetap dapat dijangkau pada layar sempit. Ketika papan ketik tampil, `Scaffold` secara default memperkecil area isi, lalu pengguna dapat menggulir ruang yang tersisa. Deskripsi menggunakan input beberapa baris. Isi dialog ringkasan juga dapat digulir sehingga deskripsi panjang tidak membuat tombol Tutup tidak terjangkau.
-
-4. **Peran `GlobalKey<FormState>`, `validator`, dan `validate()` saat Simpan ditekan**
-
-   `_formKey` menghubungkan kode tombol Simpan dengan `FormState` dari formulir Award. Setiap `validator` mengembalikan pesan kesalahan jika nilai tidak sah dan `null` jika sah. Saat Simpan ditekan, `_formKey.currentState!.validate()` menjalankan semua validator dan menampilkan pesan pada kolom terkait. Jika hasilnya `false`, proses berhenti. Jika seluruh input valid, `FormState.save()` menjalankan `onSaved` untuk mengambil teks yang sudah di-`trim()`, lalu `showDialog()` menampilkan semua isian dalam `AlertDialog`.
-
-   Sebagai contoh, judul berisi `"   "` ditolak karena setelah `trim()` tidak ada karakter bermakna. Judul atau recognition lebih dari 255 karakter juga ditolak. URL gambar boleh kosong, tetapi jika diisi harus berupa URL lengkap dengan host yang valid, tanpa spasi, dan maksimal 200 karakter. Pemilih tanggal menggunakan `showDatePicker()` dan tanggal wajib dipilih. Tidak ada pemeriksaan urutan tanggal karena model Award hanya memiliki satu atribut tanggal.
-
-   `TextInputType.url` hanya membantu menyediakan papan ketik yang sesuai; pengguna masih dapat mengetik atau menempelkan `bukan-url`. Karena itu, jenis input dan papan ketik belum cukup untuk memastikan data valid. Pemeriksaan tetap dilakukan melalui validator sebelum dialog dibuka.
-
-#### AI Disclosure — Tugas 8
-
-Saya menggunakan Codex untuk membantu memeriksa checklist tugas, menerapkan formulir Award berdasarkan model backend, menambahkan kartu serta navigasi drawer, memperbaiki tata letak layar sempit, menulis pengujian, dan menyusun jawaban reflektif README ini. Saya menentukan section Award dan memberikan empat pertanyaan reflektif beserta format README yang diwajibkan.
-
-Prompt yang saya gunakan mencakup permintaan untuk memeriksa implementasi `myportfolio_mobile` terhadap checklist, lalu meminta implementasi seluruh kekurangannya dengan section Award. Proses bantuan mencakup membaca source dan model yang ada, menerapkan perubahan, menjalankan analisis serta pengujian, dan memperbaiki masalah yang ditemukan. Jawaban dan implementasi yang dihasilkan AI perlu saya pahami sebagai bagian dari pembelajaran tugas ini.
+- [Instruksi resmi Tugas 9](https://pbp.cs.ui.ac.id/assignments/individual/tugas-9.html) · [Tutorial 10](https://pbp.cs.ui.ac.id/tutorial/tutorial-10.html)
+- [Serializer backend](https://github.com/MightBeFonias/myportofolio/blob/master/main/serializers.py) · [Reusable workflow Flutter](https://github.com/VeryGoodOpenSource/very_good_workflows/blob/v2/.github/workflows/flutter_package.yml)

@@ -17,7 +17,7 @@ jobs:
     uses: VeryGoodOpenSource/very_good_workflows/.github/workflows/flutter_package.yml@v2
     with:
       flutter_version: '3.47.9'
-      setup: dart run build_runner build
+      setup: dart run build_runner build --delete-conflicting-outputs
       coverage_excludes: "**/*.g.dart"
       min_coverage: 0
       timeout_minutes: 15
@@ -34,10 +34,10 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: dart run build_runner build
+      - run: dart run build_runner build --delete-conflicting-outputs
       - name: Build release APK
         env:
-          API_BASE_URL: ${{ vars.API_BASE_URL || 'http://10.0.2.2:8000' }}
+          API_BASE_URL: ${{ vars.API_BASE_URL || 'https://fatih-naufal51-myportofolio.pws.cs.ui.ac.id' }}
         run: flutter build apk --release --dart-define="API_BASE_URL=$API_BASE_URL"
       - uses: actions/upload-artifact@v4
         with:
