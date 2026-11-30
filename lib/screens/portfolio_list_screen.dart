@@ -22,11 +22,19 @@ class ExperienceListScreen extends StatelessWidget {
         final end = item.endedAt;
         return _EntryDetails(
           title: item.title,
-          subtitle: item.categoryLabel,
-          date:
-              '${format(item.startedAt.toLocal())} – '
-              '${end == null ? 'Masih berlangsung' : format(end.toLocal())}',
           description: item.description,
+          fields: {
+            'ID': item.id ?? '—',
+            'Kategori': item.category,
+            'Label kategori': item.categoryLabel,
+            'Tanggal mulai': format(item.startedAt.toLocal()),
+            'Tanggal selesai': end == null
+                ? 'Masih berlangsung'
+                : format(end.toLocal()),
+            'Jumlah bintang': '${item.starCount}',
+            'Anda memberi bintang': item.isStarred ? 'Ya' : 'Tidak',
+            'Pemberi bintang': item.starredByNames,
+          },
         );
       },
     );
@@ -47,11 +55,18 @@ class AwardListScreen extends StatelessWidget {
       description: (item) => item.description,
       details: (context, item) => _EntryDetails(
         title: item.title,
-        subtitle: item.recognition,
-        date: MaterialLocalizations.of(context)
-            .formatMediumDate(item.awardedAt),
         description: item.description,
         image: item.image,
+        fields: {
+          'ID': item.id ?? '—',
+          'Recognition': item.recognition,
+          'Tanggal penghargaan': MaterialLocalizations.of(context)
+              .formatMediumDate(item.awardedAt),
+          'URL gambar': item.image,
+          'Jumlah bintang': '${item.starCount}',
+          'Anda memberi bintang': item.isStarred ? 'Ya' : 'Tidak',
+          'Pemberi bintang': item.starredByNames,
+        },
       ),
     );
   }
@@ -174,16 +189,14 @@ class _PortfolioListScreenState<T> extends State<_PortfolioListScreen<T>> {
 class _EntryDetails extends StatelessWidget {
   const _EntryDetails({
     required this.title,
-    required this.subtitle,
-    required this.date,
     required this.description,
+    required this.fields,
     this.image = '',
   });
 
   final String title;
-  final String subtitle;
-  final String date;
   final String description;
+  final Map<String, String> fields;
   final String image;
 
   @override
@@ -205,11 +218,16 @@ class _EntryDetails extends StatelessWidget {
               ),
             Text(title, style: textTheme.headlineSmall),
             const SizedBox(height: 12),
-            Text(subtitle, style: textTheme.titleMedium),
-            const SizedBox(height: 4),
-            Text(date),
-            const SizedBox(height: 16),
             Text(description),
+            const SizedBox(height: 16),
+            for (final field in fields.entries)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(field.key),
+                subtitle: SelectableText(
+                  field.value.isEmpty ? '—' : field.value,
+                ),
+              ),
           ],
         ),
       ),

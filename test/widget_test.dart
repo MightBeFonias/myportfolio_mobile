@@ -122,6 +122,8 @@ void main() {
               'description': 'Student innovation competition',
               'recognition': 'First place',
               'awarded_at': '2026-01-15',
+              'star_count': 2,
+              'starred_by_names': 'ana, budi',
             },
           ],
           _ => throw StateError('Unexpected list URL: ${request.url}'),
@@ -141,11 +143,84 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Detail'), findsOneWidget);
       expect(find.text(entry.value), findsOneWidget);
+      if (entry.key == 'Lihat Award') {
+        expect(find.text('award-uuid'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('ana, budi'),
+          250,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('ana, budi'), findsOneWidget);
+      }
       await tester.pageBack();
       await tester.pumpAndSettle();
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
     }
+  });
+
+  testWidgets('Award recovers from 401 and reloads the list after saving', (
+    tester,
+  ) async {
+    var logins = 0;
+    var attempts = 0;
+    var reads = 0;
+    Map<String, dynamic>? saved;
+    final api = ApiClient(
+      client: MockClient((request) async {
+        switch ((request.method, request.url.path)) {
+          case ('POST', '/api/v1/auth/token/'):
+            logins++;
+            return http.Response(jsonEncode({'token': 'token-$logins'}), 200);
+          case ('POST', '/api/v1/awards/'):
+            attempts++;
+            expect(request.headers['Authorization'], 'Token token-$attempts');
+            if (attempts == 1) return http.Response('{}', 401);
+            final data = jsonDecode(request.body) as Map<String, dynamic>;
+            expect(
+              data.keys,
+              unorderedEquals([
+                'title',
+                'recognition',
+                'description',
+                'image',
+                'awarded_at',
+              ]),
+            );
+            saved = {...data, 'id': 'saved-award'};
+            return http.Response(jsonEncode(saved), 201);
+          case ('GET', '/api/v1/awards/'):
+            reads++;
+            expect(request.headers.containsKey('Authorization'), isFalse);
+            return http.Response(jsonEncode([?saved]), 200);
+          default:
+            throw StateError('Unexpected request: $request');
+        }
+      }),
+    );
+    addTearDown(api.close);
+    await tester.pumpWidget(MyApp(apiClient: api));
+    await tester.ensureVisible(find.text('Tambah Award'));
+    await tester.tap(find.text('Tambah Award'));
+    await tester.pumpAndSettle();
+    await login(tester);
+    await fillRequired(tester);
+
+    await save(tester);
+    expect(attempts, 1);
+    await login(tester);
+    expect(logins, 2);
+    expect(attempts, 1);
+    expect(find.text('  Lomba Inovasi  '), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+
+    await save(tester);
+    await tester.tap(find.text('Lihat daftar'));
+    await tester.pumpAndSettle();
+    expect(reads, 1);
+    expect(find.text('Daftar Award'), findsOneWidget);
+    expect(find.text('Lomba Inovasi'), findsOneWidget);
   });
 
   testWidgets(

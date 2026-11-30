@@ -8,6 +8,7 @@ Future<void> submitPortfolioEntry(
   BuildContext context, {
   required Future<void> Function(ApiClient api, String token) save,
   required String successMessage,
+  required WidgetBuilder listBuilder,
 }) async {
   final auth = context.read<AuthState>();
   final api = context.read<ApiClient>();
@@ -51,7 +52,7 @@ Future<void> submitPortfolioEntry(
   }
 
   if (!context.mounted) return;
-  await showDialog<void>(
+  final openList = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
       title: Text(successMessage),
@@ -60,10 +61,19 @@ Future<void> submitPortfolioEntry(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('OK'),
         ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('Lihat daftar'),
+        ),
       ],
     ),
   );
-  if (context.mounted && ModalRoute.of(context)?.isCurrent == true) {
+  if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) return;
+  if (openList == true) {
+    navigator.pushReplacement<void, void>(
+      MaterialPageRoute(builder: listBuilder),
+    );
+  } else {
     navigator.pop();
   }
 }

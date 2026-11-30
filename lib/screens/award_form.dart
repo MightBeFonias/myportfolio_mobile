@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:myportfolio_mobile/models/award.dart';
+import 'package:myportfolio_mobile/screens/portfolio_list_screen.dart';
 import 'package:myportfolio_mobile/widgets/left_drawer.dart';
 import 'package:myportfolio_mobile/widgets/portfolio_submission.dart';
 
@@ -118,6 +119,7 @@ class _AwardFormPageState extends State<AwardFormPage> {
         context,
         save: (api, token) => api.createAward(award, token: token),
         successMessage: 'Award berhasil ditambahkan',
+        listBuilder: (_) => const AwardListScreen(),
       );
     } finally {
       if (mounted) setState(() => _saving = false);

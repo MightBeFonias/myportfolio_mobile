@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:myportfolio_mobile/models/experience.dart';
+import 'package:myportfolio_mobile/screens/portfolio_list_screen.dart';
 import 'package:myportfolio_mobile/widgets/left_drawer.dart';
 import 'package:myportfolio_mobile/widgets/portfolio_submission.dart';
 
@@ -67,6 +68,7 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
         context,
         save: (api, token) => api.createExperience(experience, token: token),
         successMessage: 'Experience berhasil ditambahkan',
+        listBuilder: (_) => const ExperienceListScreen(),
       );
     } finally {
       if (mounted) setState(() => _saving = false);

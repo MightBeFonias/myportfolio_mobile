@@ -21,6 +21,9 @@ class Experience {
     this.categoryDisplay,
     required this.startedAt,
     this.endedAt,
+    this.starCount = 0,
+    this.isStarred = false,
+    this.starredByNames = '',
   });
 
   factory Experience.fromJson(Map<String, dynamic> json) =>
@@ -35,6 +38,13 @@ class Experience {
   final String? categoryDisplay;
   final DateTime startedAt;
   final DateTime? endedAt;
+
+  @JsonKey(includeToJson: false, defaultValue: 0)
+  final int starCount;
+  @JsonKey(includeToJson: false, defaultValue: false)
+  final bool isStarred;
+  @JsonKey(includeToJson: false, defaultValue: '')
+  final String starredByNames;
 
   String get categoryLabel =>
       categoryDisplay ?? experienceCategories[category] ?? category;
